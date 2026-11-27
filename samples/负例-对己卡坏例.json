@@ -1,0 +1,57 @@
+{
+  "说明": "对己卡/对象卡共用闸门负例矩阵（新验证闸回归用；判据=精确码匹配：拦因集合==期望集合）。ops 语义：set=按 path 设值（path 支持 * 通配数组项；repeat 表示值重复 N 遍），del=按 path 删键/删项。base=回款 走对象卡底稿，base=对己 走 samples/对己卡草稿-九类.json 第 1 张（我·做事风格）。C2 值=\"AKIA\"+\"A\"*16（20 位）。symlink 案（F09j/C7）需测试先在 out/sandbox/逃逸软链.md 建指向锚基外真件的软链。",
+  "base": {
+    "card_type": "对象卡",
+    "目标": {"kind": "对象", "name": "回款", "scope": "生意场回款节奏"},
+    "标签集": [
+      {"维度": "属性", "key": "账期", "值": "月结 60 天起",
+       "验证": {"凭证锚": "file:samples/凭证-样例.md#L1", "来源档": "转述"}},
+      {"维度": "来源", "key": "来源", "值": "转述",
+       "验证": {"凭证锚": "file:samples/凭证-样例.md#L1", "来源档": "转述"}}
+    ]
+  },
+  "cases": [
+    {"label": "谎锚原文", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "这段是原文不是指针"}], "expect": ["R07"]},
+    {"label": "锚指向不存在", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "file:samples/无此件.md"}], "expect": ["R06"]},
+    {"label": "锚越出锚基", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "file:../逃逸.md"}], "expect": ["R06"]},
+    {"label": "缺来源标签", "ops": [{"op": "del", "path": ["标签集", 1]}], "expect": ["R04"]},
+    {"label": "来源档非法", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "来源档"], "value": "听说"}], "expect": ["R03"]},
+    {"label": "机管字段私填", "ops": [{"op": "set", "path": ["账"], "value": {"revision": 99}}], "expect": ["R09"]},
+    {"label": "card_id 身份劫持", "ops": [{"op": "set", "path": ["card_id"], "value": "xc-ffffffffffff"}], "expect": ["R09"]},
+    {"label": "密钥串入卡", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "password: abc123"}], "expect": ["R08"]},
+    {"label": "值超长一锅烩", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "长", "repeat": 401}], "expect": ["R01"]},
+    {"label": "F09a 前导空格锚绕围栏(file:穿越)", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": " file:../../../../etc/passwd"}], "expect": ["R06"]},
+    {"label": "F09b 前导空格锚(不存在件)", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": " file:不存在的件.md"}], "expect": ["R06"]},
+    {"label": "F09c 零宽锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "\u200bfile:../../../../etc/passwd"}], "expect": ["R06"]},
+    {"label": "F09d 制表符锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "\tfile:../../../../etc/passwd"}], "expect": ["R06"]},
+    {"label": "F09e NBSP 锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "\u00a0file:../逃逸.md"}], "expect": ["R06"]},
+    {"label": "F09f 全角空格锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "\u3000file:../逃逸.md"}], "expect": ["R06"]},
+    {"label": "F09g 换行锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "\nfile:../逃逸.md"}], "expect": ["R06"]},
+    {"label": "F09h 前后双侧空白锚绕围栏", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "  file:../逃逸.md  "}], "expect": ["R06"]},
+    {"label": "F09i 前导空白+绝对路径锚", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": " file:/etc/passwd"}], "expect": ["R06"]},
+    {"label": "F09j 前导空白+符号链接逃逸锚", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": " file:out/sandbox/逃逸软链.md"}], "expect": ["R06"]},
+    {"label": "验官C2 AKIA 裸密钥", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "AKIAAAAAAAAAAAAAAAAA"}], "expect": ["R08"]},
+    {"label": "验官C3 身份证长数字", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "11010119900101123X"}], "expect": ["R08"]},
+    {"label": "验官C4 锚带空格变体", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "file:samples/凭证-样例.md #L1"}], "expect": ["R07"]},
+    {"label": "验官C5 标签块机管走私", "ops": [{"op": "set", "path": ["标签集", 0, "时间"], "value": {"created_at": "2020-01-01T00:00:00+08:00"}}], "expect": ["R09"]},
+    {"label": "验官C6 值空", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "  "}], "expect": ["R01"]},
+    {"label": "验官C7 锚逃逸 symlink(无空白形态)", "ops": [{"op": "set", "path": ["标签集", 0, "验证", "凭证锚"], "value": "file:out/sandbox/逃逸软链.md"}], "expect": ["R06"]},
+    {"label": "缺口a 秘钥中文变体(秘钥: abc123)", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "秘钥: abc123"}], "expect": ["R08"]},
+    {"label": "缺口b passphrase 变体(passphrase: hunter2)", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "passphrase: hunter2"}], "expect": ["R08"]},
+    {"label": "缺口c private key 变体(同形补词案)", "ops": [{"op": "set", "path": ["标签集", 0, "值"], "value": "private key: LS0tLS1CRUdJTi"}], "expect": ["R08"]},
+    {"label": "缺口d 来源超售高报(标签=亲验/标签档全=待验)", "ops": [
+      {"op": "set", "path": ["标签集", 1, "值"], "value": "亲验"},
+      {"op": "set", "path": ["标签集", "*", "验证", "来源档"], "value": "待验"}], "expect": ["R03"]},
+    {"label": "S1 对己卡 kind 越类", "base": "对己", "ops": [{"op": "set", "path": ["目标", "kind"], "value": "星人"}], "expect": ["R02"]},
+    {"label": "S2 对己卡目标块机管夹带", "base": "对己", "ops": [{"op": "set", "path": ["目标", "tier"], "value": "活"}], "expect": ["R09"]},
+    {"label": "S3 对己卡来源超售(高报亲验/弱档待验)", "base": "对己", "ops": [{"op": "set", "path": ["标签集", 2, "验证", "来源档"], "value": "待验"}], "expect": ["R03"]}
+  ],
+  "controls": [
+    {"label": "对照a 低报不拦(标签亲验/来源标待验)", "ops": [
+      {"op": "set", "path": ["标签集", 1, "值"], "value": "待验"},
+      {"op": "set", "path": ["标签集", 1, "验证", "来源档"], "value": "待验"},
+      {"op": "set", "path": ["标签集", 0, "验证", "来源档"], "value": "亲验"}], "expect": []},
+    {"label": "对照b 空白真锚归一放行", "ops": [
+      {"op": "set", "path": ["标签集", "*", "验证", "凭证锚"], "value": " file:samples/凭证-样例.md#L1"}], "expect": []}
+  ]
+}

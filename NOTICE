@@ -1,0 +1,18 @@
+xinka-mcp（信卡库·标准 MCP Server）
+Copyright (C) 2026 任世燎
+
+本产品按 AGPL-3.0-or-later 授权发布，全文见 LICENSE。
+
+一、第三方运行时依赖
+无。运行时仅使用 Python 3.9+ 标准库，不捆绑、不链接任何第三方包。
+
+二、协议依据
+MCP 协议面按 Model Context Protocol 规范（https://modelcontextprotocol.io ）
+手写实现（stdio 传输、newline-delimited JSON-RPC 2.0），未使用官方 SDK，
+未拷贝任何第三方实现代码。
+
+三、数据面
+用户标签与卡库数据全部落在用户本地明文文件；无遥测、无上报、无外部网络调用。
+
+四、署名
+源文件头带 SPDX 标识与改动标注（AGPL §5(a)(b)）；逐件改动记录见 CHANGES.md。

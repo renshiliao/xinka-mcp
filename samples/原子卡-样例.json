@@ -1,0 +1,47 @@
+[
+  {
+    "name": "老板",
+    "cond": "生意场谈判",
+    "value": "压价狠，回款拖，谈吐稳",
+    "type": "project",
+    "conf": "亲验",
+    "wording": "explicitly-stated",
+    "anchor": {
+      "origin": "session:sess-2026-11-27-a@2026-11-27T10:00:00+08:00",
+      "session": "sess-2026-11-27-a",
+      "ts": "2026-11-27T10:00:00+08:00"
+    },
+    "links": ["[[生意]]"],
+    "source_updated_at": "2026-11-27T10:00:00+08:00"
+  },
+  {
+    "name": "生意",
+    "cond": "回款账期",
+    "value": "月结 60 天起，旺季可谈 45 天",
+    "type": "reference",
+    "conf": "转述",
+    "wording": "preferred",
+    "anchor": {
+      "origin": "file:samples/凭证-样例.md#L3",
+      "session": "sess-2026-11-27-a",
+      "ts": "2026-11-27T10:05:00+08:00"
+    },
+    "links": [],
+    "source_updated_at": "2026-11-27T10:05:00+08:00"
+  },
+  {
+    "name": "标签",
+    "cond": "最小记忆单元",
+    "value": "验的是标签不是卡，置信度是目标的属性标签",
+    "type": "user",
+    "conf": "待验",
+    "wording": "requested",
+    "anchor": {
+      "origin": "doc:taskbook-20261127",
+      "session": "sess-2026-11-27-b",
+      "ts": "2026-11-27T11:00:00+08:00"
+    },
+    "links": [],
+    "source_updated_at": "2026-11-27T11:00:00+08:00"
+  }
+]
