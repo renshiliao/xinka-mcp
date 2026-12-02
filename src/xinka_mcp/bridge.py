@@ -23,6 +23,7 @@ timeframe/ts）；规矩（rule_id/version/body/effective/origin）按需缓存�
 import hashlib
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from xinka_core import clock, schema
@@ -227,6 +228,19 @@ def _time_span(来源卡名, store):
     return "%s~%s" % (min(stamps), max(stamps)) if stamps else "未知"
 
 
+def _wm_key(w):
+    """水位比较归一（2026-12-02 修件三批·①N-04）：RFC3339 一律 parse 成 epoch 比时间序——
+    Z 形与 ±HH:MM 形同瞬同判；不可解析表示退化字典序并列低位（如实不吹）。"""
+    s = str(w)
+    try:
+        v = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        return (0, v.timestamp(), "")
+    except ValueError:
+        return (1, 0.0, s)
+
+
 # ================= 对接桥总口（工具箱挂这一件） =================
 
 class 记忆器官桥:
@@ -255,7 +269,8 @@ class 记忆器官桥:
                     row = json.loads(line)
                     if row.get("card_id") == card_id:
                         last = row.get("watermark")
-        if not force and last is not None and str(watermark) <= str(last):
+        # 只前进不后退：按时间序比（2026-12-02 修件三批·①N-04——旧码字典序把 Z 形更晚判「未动」）
+        if not force and last is not None and _wm_key(watermark) <= _wm_key(last):
             return False
         if check_only:
             return True

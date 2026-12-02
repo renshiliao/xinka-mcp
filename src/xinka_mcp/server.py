@@ -160,6 +160,9 @@ class Server:
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
+                # ①N-03（2026-12-02 修件三批）：坏行回执不受上一条通知的零回执闸影响——
+                # 坏行无 id 无通知语义，-32700 必达（旧码 _silent 残留吞回执，客户端无从对轴）
+                self._silent = False
                 self.reply_error(None, -32700, "Parse error")
                 continue
             try:
@@ -169,6 +172,9 @@ class Server:
                 log("dispatch 异常: %r" % e)
                 if msg_id is not None:
                     self.reply_error(msg_id, -32603, "Internal error: %s" % e)
+            finally:
+                # ①N-03：通知态只作用于本条报文——出 dispatch 即复位，防状态泄漏进错误回执路径
+                self._silent = False
 
 
 def main():

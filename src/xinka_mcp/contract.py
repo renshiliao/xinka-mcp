@@ -84,7 +84,9 @@ DRAFT_SCHEMA = {
         },
         "source_updated_at": {
             "type": "string",
-            "description": "〔F2 上行〕水位快照（幂等：同 id 水位未动不重提）——旁账记录，不入卡身",
+            "format": "date-time",
+            "description": "〔F2 上行〕水位快照（幂等：同 id 水位未动不重提）——旁账记录，不入卡身。"
+                           "时戳形钉 RFC3339（Z 或 ±HH:MM 均可，比较前统一 parse 成时间序，2026-12-02 修件三批·①N-04）",
         },
     },
 }
