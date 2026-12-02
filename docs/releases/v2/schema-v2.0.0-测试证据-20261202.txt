@@ -1,0 +1,56 @@
+schema v2.0.0 测试证据 · 2026-12-02
+=====================================================
+被测件：src/xinka_core/schema.py（v2.0.0 落仓件）
+测试线：tests/test_schema_v2.py（36 项检查；golden=tests/data/schema-1.0.0-golden.py）
+语料口径：语料① 大师卡 30 + 语料② 词库 13958 + 语料③ 卡记录 10（万级实卡语料不随仓，
+  经 XINKA_CORPUS_A/B/C 环境变量指向后真跑；语料未设时 ③④ 显式跳过不计分）
+锚基口径：file: 锚存在性以仓根为锚基（ANCHOR_BASE=仓根）。④段 20 案通过数随锚基环境浮动
+  （仓根 8/20；现役运行目录 10/20——差 2 案系 R06 file: 锚指向仓外文件，拦因照录不修饰）；
+  零回归判据（golden 树 vs v2 树 validate_draft 逐案相同）在两种锚基下均成立。
+结果：36 项检查全过 0 FAIL（输出逐行如下，未修饰）
+=====================================================
+
+== ① v1 零改证明：golden schema.py 顶层定义 AST 逐名同源 ==
+PASS  v1 顶层定义全数保留 — 缺: []
+PASS  v1 顶层定义逐名同源（AST 相同） — 改: []
+  v2 新增顶层定义 48 个: BIRTH_DEATH_FIELDS, CARD_FORMS, CARD_FORM_COUNTS, CARD_ID_RE, COMPONENT_FIELDS, DISAMBIG_KEY_FIELDS, DISAMBIG_STATES, ENTITY_HEADER_FIELDS, ENTITY_ID_RE, ENTITY_LAYER_FIELDS, ENTITY_REL_FIELDS, ENTITY_SCHEMA_VERSION, ENTITY_TENSE_FIELDS, EVENT_CHAIN_FIELDS, EVENT_CHAIN_TYPES, EVIDENCE_FIELDS, EVIDENCE_INJECT_MODES, FORM_CARD, FORM_ENTITY, LEDGER_FIELDS, LEXICON_BLOCK_FIELDS, LEXICON_CASE_CELLS, LEXICON_CASE_FIELDS, LEXICON_QUOTE_FIELDS, LEXICON_READ_FIELDS, MACHINE_ENTITY_BLOCK_FIELDS, MACHINE_ENTITY_HEADER_FIELDS, MACHINE_EVIDENCE_FIELDS, MASTER_BLOCK_FIELDS, MASTER_CASE_FIELDS, OPEN_PENDING_VOCABS, OPS, OPS_DELETED_V1, OPS_OWNERSHIP, OP_RECORD_FORM, PIT_FIELDS, PIT_MAP_NATURES, PIT_ROLES, RECORD_KINDS, REL_NATURES, REL_STATES, STD_VERSION, VERSION_BY_FORM, card_form_ok, entity_header_missing, id_form_ok, record_form, version_for
+== ② 引用兼容：xinka_core 其余件的 schema.* 引用全数在场 ==
+PASS  schema.* 引用 18 个全部存在于 v2 件 — 缺: []
+== ③ 记录A 全量结构核对（语料①+② = 13988 行）==
+PASS  record_form 全判记录A（op=upsert_entity） — []
+PASS  op 全在操作词表 
+PASS  record_kind 全在词表 
+PASS  card_schema_version 全合记录A 版本头 2.0.0 
+PASS  xinka_compat 全 = 0.3 
+PASS  信头八件全带（提案 P1 判据） — []
+PASS  entity_id/card_id 形制全合（双长并存期两式都收） — []
+PASS  id 13988/13988 记录内唯一 
+PASS  entity_id 13988/13988 记录内唯一 
+PASS  卡型全在开放词表（提案 P2 判据） 
+PASS  卡型实测分布 = CARD_FORM_COUNTS — {'大师卡': 30, '成语卡': 4013, '谚语卡': 4, '词组卡': 8741, '外语卡': 1200}
+PASS  大师卡业务块 12 件全带 
+PASS  词库业务块 12 件全带 
+PASS  读法 8 件全带 
+PASS  正身层 12 字段全带 
+PASS  证据块 6 字段全带（每记录 ≥1 项） 
+PASS  消歧键 6 字段全带 
+PASS  时态 3 字段全带 
+PASS  正身关系元素 6 字段全带 
+PASS  事件链指针元素 4 字段全带 
+PASS  账块 7 字段全带（记录A/B 同构） 
+PASS  生卒 3 字段全带（大师卡） 
+PASS  对治的坑元素 4 字段全带 
+PASS  成分标签元素 5 字段全带（繁形可缺） 
+PASS  案例格：obj 12758 / null 1200（外语卡全缺省） — {'obj': 12758, 'null': 1200}
+PASS  案例格五格定式（词库；obj 面） 
+PASS  案例格 null 全为外语卡 
+PASS  引申义照录 值/来源 全带 
+PASS  引申义照录.口径 12758/13958，缺=外语卡 1200 全缺（〔候核〕必填性） — 带口径 12758
+== ④ 记录B 零回归（语料③ 10 卡 × golden 树/v2 树 validate_draft 对照）==
+PASS  记录B 全判 op=upsert、信封 {op,card,seq} 
+PASS  记录B 卡版本头 = 1.0.0（SCHEMA_VERSION 保留） 
+PASS  双树 worker 均正常返回 — [{'ok': False, 'per_tag': {'#1': ['R09', 'R09', 'R09', 'R09', 'R09', 'R09', 'R09'], '#2': ['R09', 'R09', 'R09', 'R09', 'R09', 'R09', 'R09']}, 'reasons': ['R09']}, {'ok': True, 'per_tag': {'#1': [], '#
+PASS  20 案（10 卡×原卡/去机管草稿）输出逐案相同 = v1 判定零回归 — golden=20 案, v2=20 案
+  （参考：20 案中通过 8 案，拦因照录不修饰）
+
+结果：全部检查通过
