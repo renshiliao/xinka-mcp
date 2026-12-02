@@ -43,8 +43,11 @@ command=python3，args=[<仓库路径>/src/xinka_mcp/server.py]；
 env 设置 XINKA_LIBRARY=<本地库目录>、XINKA_ANCHOR_BASE=<仓库路径>。
 装完先读一遍仓库 README 的使用守则四条。
 
-二、验证法：跑 tests/run_regression_battery.py（40 案回归电池）与
+二、验证法：跑 tests/run_regression_battery.py（43 案回归电池）与
 tests/run_selfcard_acceptance.py（自卡线电池），全绿即装好；
+再跑 tests/test_m_thorns.py＋tests/test_n_thorns.py（修刺回归件 M/N 两册）、
+tests/test_validator_corpus.py（validator 回归语料）与 tests/mutation_check.py
+（变异套件：变异必红→复原必绿）全绿即修刺面收口；
 再经你的 MCP 工具面各调一次 xinka_write_card / xinka_read_card /
 xinka_search / xinka_validate 四口，确认写、读、检索、验证都通。
 
@@ -55,14 +58,19 @@ xinka_search / xinka_validate 四口，确认写、读、检索、验证都通�
 
 ### 实测留档（数字主张均标实测口径）
 
-- 40 项验收条真跑全过（三波验收实测）；回归电池随仓可复跑——随仓真跑 **39/39**
-  全过（2026-12-02 实测口径；1 项改前基线对账不随仓跳过，见未达如实）；
+- 40 项验收条真跑全过（三波验收实测）；回归电池随仓可复跑——随仓真跑 **42/42**
+  全过（2026-12-03 实测口径，43 案中 1 案改前基线对账不随仓跳过，见未达如实；
+  2026-12-02 基线 39/39，同口径）；
 - 自卡线电池 21 项真跑全过（收针后终态实测）；随仓可复跑——发版包内实跑 **20/20**
   全过（1 项基线对账跳过）；
 - 发版包内实跑关键数：负例矩阵 32/32 真拦（精确码）、九类真立 9/9、锚闭包 46/46、
   可选层电池 5/5；
 - 28/28 源文件带 SPDX 标识头（2026-12-02 实测：src+tests 27 件 + 可选层 1 件，
-  回归电池 2.3 口径随仓真跑 27/27）；
+  回归电池 2.3 口径随仓真跑 27/27）；2026-12-03 增两测试件后随仓真跑 30/30
+  （src+tests 29 件 + 可选层 1 件，电池 2.3 口径 29/29）；同日再增三件
+  （导出脚本＋两测试件）后电池 2.3 口径随仓真跑 **32/32**；
+- 修刺回归件 M 册 17/17＋N 册 31/31 全过、validator 回归语料 42/42、
+  变异套件 19/19（变异红→复原绿）——2026-12-03 实测口径；
 - 运行时零第三方依赖（Python 3.9+ 标准库，stdio JSON-RPC 2.0）；
 - 协议客户端与 Codex 双真插实测留档（docs/releases/v1/build-report.md）。
 

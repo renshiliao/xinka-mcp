@@ -11,13 +11,13 @@
 |---|---|---|
 | `src/xinka_self/narrative.py` | **移出本仓**（双线分家：星轴线独立成仓，叙事对接件随星轴线走） | 移出 |
 | `extras/star-axis-compat/`（**新增**） | 星轴线兼容口·可选层：两口结构契约＋插桩点＋过闸约束；不被 src/ 主件引用，删之主件不受影响 | 新件 |
-| `src/xinka_core/extract 族措辞与词表` | 发版脱敏：源码头署名人对公口径化；注释内设计来源引用泛化；`xinka_cd/extract.py` 人型探测词表去内部词（人型命中面收窄，电池复跑绿） | 注释/词表改动 |
+| `src/xinka_cd/extract.py` 族措辞与词表 | 发版脱敏：源码头署名人对公口径化；注释内设计来源引用泛化；`src/xinka_cd/extract.py` 人型探测词表去内部词（人型命中面收窄，电池复跑绿） | 注释/词表改动 |
 | `samples/`（3 件） | 样例脱敏：人名/内部称谓/敏感词改写，行数与锚路径不动（file: 锚只验存在性）；负例件判据零改 | 文本脱敏 |
 | `tests/`（4 件） | 电池适配：Δ 段/2.6 闸改为「基线不随仓即跳过并注明」（不假绿，跳过不计分）；T 段改走 extras/ 可选层；红线自检词表拆写（检查器不自咬）；产品文案面改指本仓门面 | 适配 |
 | `tests/test_compat_ports.py`（**新增**） | 可选层电池：两口冒烟＋「删可选层主件不受影响」机械验 | 新件 |
 | `README.md` / `NOTICE` / `SECURITY.md` / `docs/releases/`（**新增**） | 发版门面物料（README 文书版＋人读版＋安装令；NOTICE 第三方清点；SECURITY 漏报门；发版真跑摘要） | 新件 |
 | `E2-AGPL开源件-说明.md` | 改写为发版口径（边界表述泛化，不逐项枚举家内件名目） | 改写 |
-| `E1/E3/F1/F2` / `docs/02` | 措辞脱敏（人名/内部件名/来源引用泛化），机制内容不动 | 文本脱敏 |
+| `E1/E3/F1/F2` / `docs/02-自我立卡机制-说明.md` | 措辞脱敏（人名/内部件名/来源引用泛化），机制内容不动 | 文本脱敏 |
 | 版本引用面 | 字段/schema 版本引用统一为「信卡标准 v1.0.0」（标准三处同步更新先落地，按引用口径引新版本号） | 引用统一 |
 | `LICENSE` | GNU AGPL-3.0 官方原文逐字复制（sha256=0d96a4…9abcb0） | 未改动 |
 
@@ -95,3 +95,47 @@ extras/ 可选层同仓同许可）。逐文件改动标注在各源文件头（
 1. 提案码 P1–P7 与 R10 未落判定逻辑——常量与判形助手只供干跑与校对，不拦卡；落码前校验仍走 v1.0.0 R01–R09/ZOMBIE（落码为判定语义改动，另行评审）。
 2. `entity_id`/`card_id` 派生算法、`seq` 精确语义、`id` 源单号形制等 30 项〔候核〕照信卡机读标准 v2.0.0 §9 待裁，schema 只照录实测、不造不删（双长 id 期两式并收）。
 3. ④段 20 案通过数随 `file:` 锚基环境浮动（仓根锚基 8/20、现役运行目录锚基 10/20，差 2 案系 R06 锚文件仓外存放）；零回归判据（两树逐案相同）在两种锚基下均成立。
+
+## 八、M 批 1 修刺（2026-12-03，五刺三层修）
+
+| 件 | 改动 | 性质 |
+|---|---|---|
+| `src/xinka_mcp/tools.py` | M1 常规写口落账去 `force=True`（水位只前进不后退；force 留显式管理/测试口）；M4 读卡 `card_id` 入参闸 + not_found 合形回执；M5 写卡/验证口类型闸（非 string 直接拒 R01 + `类型误` 写明实收类型） | 逻辑改动 |
+| `src/xinka_mcp/bridge.py` | M1 水位单调口径写实（force 参数文档化为管理/测试专用） | 注释 |
+| `src/xinka_mcp/user_tags.py` | M2 贴/忘掉 上零依赖文件锁 + 忘掉落盘原子替换（临时件+`os.replace`）——并发贴不被读-改-写吞 | 逻辑改动 |
+| `src/xinka_cd/inject.py` | M3 预算改按最终渲染文本计（含换行分隔符），裁剪判据与层 tok 同源 | 逻辑改动 |
+| `src/xinka_core/validator.py` | M5 `json_type`/`find_type_errors` 入参类型闸：契约 string 字段非 string 只判 R01（不叠值级判据），禁 `str()` 静默强转 | 逻辑改动 |
+| `src/xinka_mcp/contract.py` | M4 读卡出参 `oneOf`（活卡全卡 \| not_found 规范形态）；M5 类型单义入口径与 `类型误` 出参字段 | 契约 |
+| `F1-接口契约-说明.md` / `F2-记忆器官对接-说明.md` / `E3-数据程序分离-说明.md` | 规则面同步（类型单义 / 水位只前进不后退 / 标签并发口径） | 文档 |
+| `tests/test_m_thorns.py` / `tests/mutation_check.py`（**新增**） | 修刺回归件 17 项 + 变异套件 5 刺（变异必红→复原必绿） | 新件 |
+| `README.md` | 实测数对真跑更新（SPDX 30/30、修刺回归 17/17、变异 5/5）；验证法补两件 | 文档 |
+
+真跑口径（2026-12-03）：回归电池 39/39、schema v2 线过、协议客户端真插全通、
+自卡线 20/20、可选层 5/5、修刺回归 17/17、变异套件 5/5（变异红→复原绿）。
+遗留如实：水位 check 与落账之间无跨写者串行（TOCTOU 窗口内的旧写者仍可落**内容**，
+本次只堵水位回退通道，内容级串行留后续）；文件锁无自动清陈锁（超时可手删）。
+
+## 九、M 批 2 修刺（2026-12-03，七刺三层修）
+
+| 件 | 改动 | 性质 |
+|---|---|---|
+| `src/xinka_core/storage.py` | N1 `delete_tag` 删后重过校验（`author_draft` 剥机管字段同判据）——不变量不保（标签集空/来源标签缺）拒删并回执缺什么；N4 存量卡修订/引擎盖章过 `route_compat` 版本头分流 | 逻辑改动 |
+| `tests/test_validator_corpus.py`（**新增**） | N2 validator 回归语料 42 案（固定卡集×期望判定/拦因码逐条断言）——双树差分只锁 schema，语料锁 validator | 新件 |
+| `tests/run_regression_battery.py` | N3 写卡/检索/验证/读卡改走真入口取真出参，rejected/not_found/skipped 三分支各进案（39/39→42/42 计分，如实改 README） | 测试 |
+| `src/xinka_mcp/export_schema.py`（**新增**）＋`tests/data/xinka-1.0.0-schema-canonical.json`（**新增**） | N4 契约 schema 机械导出（单源=DRAFT_SCHEMA，确定性字节）＋仓内规范副本（sha256 钉死）；N4b 等价测试锁「重渲染==规范副本==钉死哈希」 | 新件 |
+| `src/xinka_core/schema.py` | N4 `COMPAT_TABLE`/`route_compat` 真分流（改 xinka_compat 值→行为真的不同；未知头=拒，多世界并存无自动转换） | 逻辑改动 |
+| `E1-MCP整体件-说明.md` / `CHANGES.md` | N5 悬空指针逐条归位（指向 out/ 产物的证据指改可复跑配方＋随仓摘要；out/ 产物不作在仓证据指） | 文档 |
+| `src/xinka_cd/inject.py` | N6 注入体结构隔离：值中性化（单行化/转义）＋引号围栏＋「数据」标注，值开不了指令框架 | 逻辑改动 |
+| `src/xinka_core/validator.py` | N6 指令形检疫闸 R10（角色标记/指令祈使/角色扮演→拒收定案；误漏两面见 `INSTRUCTION_PATTERNS` 头注） | 逻辑改动 |
+| `src/xinka_mcp/tools.py` / `src/xinka_mcp/server.py` | N6 写口可选共享密钥（env `XINKA_WRITE_TOKEN` 才开闸，未配置=维持现状＋启动回执注明信任边界） | 逻辑改动 |
+| `src/xinka_mcp/bridge.py` | N7 规矩写口默认拒：删调用方自报 `from_coach`，改 `XINKA_COACH_TOKEN` 令牌验真（未配置=写口未开） | 逻辑改动 |
+| `extras/star-axis-compat/compat_ports.py` ＋ README | N7 同族点同口径（可选层自担，README 写明） | 注释/文档 |
+| `tests/test_n_thorns.py`（**新增**）＋ `tests/mutation_check.py` 扩 N1-N7 | 修刺回归件 31 项 + 变异套件扩到 19 刺（变异必红→复原必绿） | 新件 |
+| `F1-接口契约-说明.md` / `F2-记忆器官对接-说明.md` / `E3-数据程序分离-说明.md` / `docs/02-自我立卡机制-说明.md` / `SECURITY.md` / `README.md` | 规则面同步（删除语义与不变量 / 规矩真闸口径 / 数据指令边界结构描述 / 实测数如实） | 文档 |
+
+真跑口径（2026-12-03）：回归电池 42/42（43 案 1 跳过）、自卡线 20/20、可选层 5/5、
+schema v2 线过、协议客户端真插全通、修刺回归 M 册 17/17＋N 册 31/31、
+validator 语料 42/42、变异套件 19/19（变异红→复原绿）。
+遗留如实：N4 等价锁只覆盖 0.3→1.0.0 记录 B 一界（记录 A 2.0.0 分流留后续）；
+N6 指令形检疫是启发式（平铺祈使漏、引语误伤两面在案），注入面结构隔离兜底，单层不冒充全堵；
+N7 令牌在 env 明文（本地 stdio 信任边界内可接受，不做密钥管理大改）。

@@ -3,7 +3,8 @@
 > 设计文档 E1 原文：N-API/Cython→编译件+WASM 双版。**设计定案（2026-11-27）改令：
 > E/F 按标准 MCP Server 输出——信卡库=标准 MCP 插件（一个 Server 谁都能插），禁私有接口。**
 > 本件按定案执行，编译件/WASM 口径作废（改动标注见 CHANGES.md §二）。
-> 落点 `src/xinka_mcp/server.py`。真插实测：协议客户端 + Codex 真插四口**全通**（见 out/）。
+> 落点 `src/xinka_mcp/server.py`。真插实测：协议客户端真跑在案（可复跑，见 §三）；
+> Codex 真插为联调留档（内部档案不随仓）——随仓摘要见 `docs/releases/v1/build-report.md`。
 
 ## 一、形制（谁都能插）
 
@@ -26,13 +27,19 @@
 - 写卡口内含验证（同 validate 判据）——不存在"绕验证直写"的口；
 - 检索口=拉布四段整体件（点查→扩散→合分→回写），对账头随行（四数）。
 
-## 三、真插实测（⑥，真跑不是自称）
+## 三、真插实测（⑥，真跑不是自称——证据=随仓摘要+可复跑配方）
 
-1. **协议客户端真插**（tests/run_mcp_client_test.py，独立进程 spawn Server 走真
-   JSON-RPC）：四口 + F2 上行原子卡 全通 → `out/真插实测-协议客户端.txt`；
-2. **Codex 真插真调**（codex exec 挂 `[mcp_servers.xinka]`，mimo-v2.6-pro 真调）：
-   四口各 (completed)，返回真 JSON（admitted card_id=xc-a38d2a8e4358 rev1、
-   读卡回读、检索对账 1/0/1/1）→ `out/真插实测-codex.txt`。
+> 口径（2026-12-03 修）：真插证据两类——**随仓摘要**（`docs/releases/v1/build-report.md`，
+> 发版包内实跑数字）与**可复跑配方**（下）。out/ 目录是本地产物面（.gitignore 不随仓），
+> 不作在仓证据指；要证据就复跑配方或看随仓摘要。
+
+1. **协议客户端真插**（`tests/run_mcp_client_test.py`，独立进程 spawn Server 走真
+   JSON-RPC）：四口 + F2 上行原子卡 全通。复跑配方：`python3 tests/run_mcp_client_test.py`
+   （报告由该件落本地 out/ 目录，产物不随仓）；
+2. **Codex 真插真调**（codex exec 挂 `[mcp_servers.xinka]`，真调）：四口各 (completed)，
+   返回真 JSON（admitted card_id=xc-a38d2a8e4358 rev1、读卡回读、检索对账 1/0/1/1）。
+   实录留内部工程档案**不随仓、仓内无复跑件**（未达如实：Codex 真插留待联调补跑）；
+   随仓摘要见 `docs/releases/v1/build-report.md`。
    Codex 接入实录：其 MCP 工具默认要审批，配置
    `mcp_servers.<名>.default_tools_approval_mode="approve"` 放行（按各客户端自身的审批机制配置）。
 
