@@ -1,4 +1,9 @@
 # -*- coding: utf-8 -*-
+# validate_draft 双树对照 worker（输出 JSON 供对照）
+# Copyright (C) 2026 任世燎
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# 本程序是自由软件，依据 GNU AGPL v3（或更新版）；不带任何担保。
+# 改动标注：2026-12-02 新增（AGPL §5(a)(b)）：v2 双树对照 worker；同日补 SPDX 标识头（红线自检 2.3 补格）。
 """validate_draft 双树对照 worker：按 PYTHONPATH 里的 xinka_core 跑验证，输出 JSON 供对照。
 用法: PYTHONPATH=<包父目录> python3 _validate_worker.py <cards.jsonl> <anchor_base>
 """

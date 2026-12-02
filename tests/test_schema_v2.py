@@ -1,4 +1,10 @@
 # -*- coding: utf-8 -*-
+# schema v2.0.0 测试线（真跑真数）
+# Copyright (C) 2026 任世燎
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# 本程序是自由软件，依据 GNU AGPL v3（或更新版）；不带任何担保。
+# 改动标注：2026-12-02 新增（AGPL §5(a)(b)）：v2 测试线四段（v1 零改/引用兼容/记录A 全量/记录B 零回归）；
+#   同日补 SPDX 标识头（红线自检 2.3 补格）。
 """schema v2.0.0 测试线（真跑真数）。跑法：
   XINKA_CORPUS_A=<大师卡语料.jsonl> XINKA_CORPUS_B=<词库语料.jsonl> XINKA_CORPUS_C=<卡记录语料.jsonl> \
   python3 tests/test_schema_v2.py
