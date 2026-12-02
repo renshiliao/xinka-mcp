@@ -9,11 +9,15 @@
 #   2.6 剥头 diff=0 → 声明差异闭合（对 备份/改前基线-src，GOAL_KINDS/契约枚举 2 文件 3 行
 #   之外零改）；6.6b 三波真插凭据 → 不复用（本波未重跑真插面，断言凭据不在场+如实记）；
 #   6.1 纯文本树排 *.tar.gz（交件包二进制）；报告件改名 out/回归报告-真跑.txt。其余逐字未动。
+#   2026-12-03 M 批 2 修刺 N3：4.3 段改走 tools 层真调取样（原手造样本冒充真调）——
+#   rejected/not_found/skipped 三分支各进至少 1 案，真值对账（派生 id/真哈希/真拦因码）；
+#   契约机检补 oneOf/多型（读卡两支、写卡两支出参）。
 """四波 · 回归线真跑（三波电池移植）。跑法：python3 tests/run_regression_battery.py
 ——报告落 out/回归报告-真跑.txt。红线：真跑真数；未达如实（Miss 明细照登）。
 负例判据=精确码匹配（拦因集合==期望集合）。"""
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -24,7 +28,7 @@ sys.path.insert(0, str(BASE / "src"))
 sys.path.insert(0, str(BASE / "tests"))
 
 from mcp_client import MCPStdioClient                    # noqa: E402
-from xinka_core import clock, schema                     # noqa: E402
+from xinka_core import clock, schema, validator          # noqa: E402
 from xinka_core.storage import Store                     # noqa: E402
 from xinka_mcp import bridge, contract, user_tags        # noqa: E402
 from xinka_mcp.tools import 工具箱                       # noqa: E402
@@ -361,11 +365,36 @@ check("4.2 契约导出+tools/list 同源", out_contract.is_file() and same_sour
 
 
 def sch_ok(value, sch, path="$"):
-    """契约机检（最小 JSON Schema 子集：type/required/enum/properties/items/长度界）。"""
+    """契约机检（最小 JSON Schema 子集：type/required/enum/properties/items/长度界/
+    oneOf/多型并存）。2026-12-03 N3：补 oneOf 与 type 列表——出参两支/三分支恰合一支。"""
     errs = []
+    if not isinstance(sch, dict):
+        return [path + " 契约非对象"]
+    if "oneOf" in sch:
+        branches = sch["oneOf"]
+        if not isinstance(branches, list) or not branches:
+            return [path + " oneOf 无分支"]
+        hit = 0
+        detail = []
+        for i, b in enumerate(branches):
+            e = sch_ok(value, b, "%s.oneOf[%d]" % (path, i))
+            if e:
+                detail += e
+            else:
+                hit += 1
+        if hit != 1:
+            errs.append("%s oneOf 未恰合一支（命中 %d）: %s" % (path, hit, detail[:4]))
+        return errs
     if "enum" in sch and value not in sch["enum"]:
         return [path + " 越枚举"]
     t = sch.get("type")
+    if t is None:
+        return errs
+    if isinstance(t, list):
+        # 多型并存（如 string|null）：合一支即可
+        if not any(not sch_ok(value, dict(sch, type=one), path) for one in t):
+            errs.append("%s 类型不合 %s（实收 %s）" % (path, t, type(value).__name__))
+        return errs
     if t == "object":
         if not isinstance(value, dict):
             return [path + " 非对象"]
@@ -397,29 +426,68 @@ def sch_ok(value, sch, path="$"):
     elif t == "boolean":
         if not isinstance(value, bool):
             errs.append(path + " 非布尔")
+    elif t == "null":
+        if value is not None:
+            errs.append(path + " 非空值")
     return errs
 
 
+# 4.3 真调 payload 过契约机检（N3，2026-12-03）：tools 层真调取样——不再是手造样本。
+# rejected / not_found / skipped 三分支各进至少 1 案；断言真实出参（派生 id/真哈希/
+# 真拦因码与引擎同源），手造常量过不了真值对账。
 S = contract.CONTRACTS
-payload_checks = (
-    ("写卡·入", draft, S["xinka_write_card"]["入参"]),
-    ("写卡·出", {"status": "admitted", "card_id": cid, "revision": 1,
-                 "content_hash": "h-" + "0" * 24}, S["xinka_write_card"]["出参"]),
-    ("读卡·入", {"card_id": cid}, S["xinka_read_card"]["入参"]),
+box_p = 工具箱(str(SANDBOX / "payload-library"), anchor_base=str(BASE))
+d_ok = json.loads(json.dumps(draft, ensure_ascii=False))
+pw1 = box_p.写卡(d_ok)                                  # admitted
+card_p = json.loads(json.dumps(box_p.store.get(pw1.get("card_id") or ""),
+                               ensure_ascii=False))     # 账本深快照（cite 回写就地抬 usage）
+pw2 = box_p.写卡(d_ok)                                  # skipped（同身幂等）
+d_bad = json.loads(json.dumps(draft, ensure_ascii=False))
+d_bad["标签集"] = [d_bad["标签集"][0]]                     # 去来源标签 → R04
+pw3 = box_p.写卡(d_bad)                                 # rejected
+pr1 = box_p.读卡({"card_id": pw1.get("card_id")})        # 活卡全卡
+pr2 = box_p.读卡({"card_id": "xc-000000000000"})         # not_found
+ps1 = box_p.检索({"target": "回款", "query": "回款 账期"})
+pv1 = box_p.验证(d_ok)                                  # ok
+pv2 = box_p.验证(d_bad)                                 # not ok
+
+real_payload_checks = (
+    ("写卡·入", d_ok, S["xinka_write_card"]["入参"]),
+    ("读卡·入", {"card_id": pw1.get("card_id")}, S["xinka_read_card"]["入参"]),
     ("检索·入", {"target": "回款", "query": "回款 账期"}, S["xinka_search"]["入参"]),
-    ("检索·出", {"目标": "回款", "模式": "属性集", "属性集": {}, "对账": {}},
-     S["xinka_search"]["出参"]),
-    ("验证·入", draft, S["xinka_validate"]["入参"]),
-    ("验证·出", {"ok": True, "拦因码": [], "逐标签判词": {}, "标签数": 2},
-     S["xinka_validate"]["出参"]),
+    ("验证·入", d_ok, S["xinka_validate"]["入参"]),
+    ("写卡·admitted", pw1, S["xinka_write_card"]["出参"]),
+    ("写卡·skipped", pw2, S["xinka_write_card"]["出参"]),
+    ("写卡·rejected", pw3, S["xinka_write_card"]["出参"]),
+    ("读卡·活卡", pr1, S["xinka_read_card"]["出参"]),
+    ("读卡·not_found", pr2, S["xinka_read_card"]["出参"]),
+    ("检索·出", ps1, S["xinka_search"]["出参"]),
+    ("验证·过", pv1, S["xinka_validate"]["出参"]),
+    ("验证·拒", pv2, S["xinka_validate"]["出参"]),
 )
 errs = []
-for label, payload, sch in payload_checks:
-    e = sch_ok(payload, sch, label)
-    errs += e
-check("4.3 真调 payload 过契约机检 %d/%d" % (len(payload_checks) - len({e.split()[0] for e in errs}),
-                                          len(payload_checks)),
-      not errs, "入出参全合契约" if not errs else str(errs[:5]))
+for label, payload, sch in real_payload_checks:
+    errs += sch_ok(payload, sch, label)
+check("4.3 真调 payload 过契约机检 %d/%d（tools 层真调，非手造）" % (
+    len(real_payload_checks) - len({e.split()[0] for e in errs}), len(real_payload_checks)),
+    not errs, "12 支真调入出参全合契约" if not errs else str(errs[:5]))
+
+real_ok = (pw1.get("status") == "admitted"
+           and re.match(r"^xc-[0-9a-f]{12}$", pw1.get("card_id") or "")
+           and pw1.get("content_hash") == (card_p or {}).get("账", {}).get("content_hash")
+           and pw1.get("revision") == 1
+           and pw2.get("status") == "skipped" and pw2.get("card_id") == pw1.get("card_id")
+           and pw3.get("status") == "rejected" and "R04" in (pw3.get("拦因码") or [])
+           and pw3.get("拦因码") == pv2.get("拦因码"))
+check("4.3b 三分支真值对账（admitted 真哈希/skipped 幂等/rejected 真拦因码同源）",
+      real_ok,
+      "admitted=%s hash同源=%s skipped=%s rejected=%s" % (
+          pw1.get("status"),
+          pw1.get("content_hash") == (card_p or {}).get("账", {}).get("content_hash"),
+          pw2.get("status"), pw3.get("拦因码")))
+check("4.3c 读卡两支真值（活卡=账本同源 / not_found 原样回查 id）",
+      pr1 == card_p and pr2 == {"status": "not_found", "card_id": "xc-000000000000"},
+      "活卡同源=%s not_found=%s" % (pr1 == card_p, json.dumps(pr2, ensure_ascii=False)))
 
 # ==================== F2 · 与记忆器官终稿接口对齐 ====================
 print("\n========== F2 · 记忆器官终稿接口（上行原子卡/下行记忆片+规矩） ==========")
@@ -493,21 +561,63 @@ check("5.4 下行记忆片（六件齐/conf三档/指针行格式/绝对时段�
       "%d 片；字段齐=%s conf=%s 指针行=%s 时段绝对=%s" % (len(slices), fields_ok, conf_ok, ptr_ok, tf_ok))
 
 rules = json.loads((BASE / "samples" / "规矩-样例.json").read_text(encoding="utf-8"))
-rg = box.桥.规矩
-r1 = rg.入库(rules[0])                      # v1.0 → 收
-r2 = rg.入库(rules[0])                      # v1.0 同版 → 跳
-r3 = rg.入库(rules[2])                      # v0.9 旧版 → 拒
-r4 = rg.入库(rules[1])                      # v1.1 → 拉新
-r5 = rg.入库(rules[1], from_coach=False)    # 禁自改规矩 → 拒
-rule_ok = (r1["status"] == "cached" and r2["status"] == "skipped"
+rg = bridge.规矩缓存(box.store.root, coach_token="")   # 未配置令牌=写口默认拒（确定性）
+r0 = rg.入库(rules[0])                       # 规矩写口未开 → 拒
+TOKEN = "test-coach-token"                   # 测试假件非真凭据（守密词闸：短占位）
+rg2 = bridge.规矩缓存(box.store.root, coach_token=TOKEN)
+r_bad = rg2.入库(rules[0], coach_token="wrong")   # 令牌不合 → 拒（禁自改规矩）
+r_self = rg2.入库(rules[0])                       # 未带令牌 → 拒（自报不是门）
+r1 = rg2.入库(rules[0], coach_token=TOKEN)   # v1.0 → 收
+r2 = rg2.入库(rules[0], coach_token=TOKEN)   # v1.0 同版 → 跳
+r3 = rg2.入库(rules[2], coach_token=TOKEN)   # v0.9 旧版 → 拒
+r4 = rg2.入库(rules[1], coach_token=TOKEN)   # v1.1 → 拉新
+# env 配置路径真走（N7 生产口径）：XINKA_COACH_TOKEN 配置后令牌验真
+_env_saved = os.environ.get("XINKA_COACH_TOKEN")
+os.environ["XINKA_COACH_TOKEN"] = TOKEN
+try:
+    rg3 = bridge.规矩缓存(box.store.root)
+    r_env = rg3.入库(rules[1], coach_token=TOKEN)   # 同版幂等（v1.1 已收）→ 跳
+    r_env_bad = rg3.入库(rules[1], coach_token="wrong")
+finally:
+    if _env_saved is None:
+        os.environ.pop("XINKA_COACH_TOKEN", None)
+    else:
+        os.environ["XINKA_COACH_TOKEN"] = _env_saved
+# 自报 from_coach 参数已拆（N7）：调用即 TypeError（自报布尔不再是门）
+try:
+    rg2.入库(rules[1], from_coach=True)      # noqa: F841 — 期望拆口
+    self_report_gone = False
+except TypeError:
+    self_report_gone = True
+rule_ok = (r0["status"] == "rejected" and "未开" in r0.get("拦因", "")
+           and r_bad["status"] == "rejected" and r_self["status"] == "rejected"
+           and r1["status"] == "cached" and r2["status"] == "skipped"
            and r3["status"] == "rejected" and r4["status"] == "cached"
-           and r5["status"] == "rejected")
-check("5.5 规矩缓存（收/同版跳/旧版拒/拉新/禁自改 5/5）", rule_ok,
-      "v1.0=%s 同版=%s 旧版=%s v1.1=%s 自改=%s" % (r1["status"], r2["status"], r3["status"],
-                                                    r4["status"], r5["status"]))
+           and r_env["status"] == "skipped" and r_env_bad["status"] == "rejected"
+           and self_report_gone)
+check("5.5 规矩缓存（默认拒/令牌验真/版本纪律/env 路径/自报口已拆）", rule_ok,
+      "未开=%s 错令牌=%s 自报=%s v1.0=%s 同版=%s 旧版=%s v1.1=%s env=%s 自报口拆=%s" % (
+          r0["status"], r_bad["status"], r_self["status"], r1["status"], r2["status"],
+          r3["status"], r4["status"], r_env["status"], self_report_gone))
 check("5.5b 规矩与记忆两本账（规矩缓存≠卡库表）",
       (box.store.root / "规矩缓存.jsonl").is_file()
       and not box.store.get("rg-锚围栏"), "规矩缓存件独立落盘，卡库无规矩卡")
+
+# ==================== N2 · validator 回归语料（进电池） ====================
+print("\n========== N2 · validator 回归语料（语料锁 validator 行为真值） ==========")
+# 口径（2026-12-03）：test_schema_v2 ④ 双树差分只锁 schema（两树共用现行 validator，
+# validator 同步改坏差分仍=0）——validator 真值由固定语料逐案锁（期望 ok/拦因码精确匹配）。
+import importlib                                          # noqa: E402
+vc = importlib.import_module("test_validator_corpus")
+corpus_miss = []
+for name, d_case, want_ok, want_reasons in vc.CORPUS:
+    ok_c, reasons_c, _per = validator.validate_draft(
+        json.loads(json.dumps(d_case, ensure_ascii=False)), str(BASE))
+    if (ok_c != want_ok) or set(reasons_c) != set(want_reasons):
+        corpus_miss.append("%s(期望%s 实得%s)" % (name, sorted(want_reasons), sorted(set(reasons_c))))
+check("7.1 validator 回归语料 %d/%d 逐条精确（固定卡集×期望判定）" % (
+    len(vc.CORPUS) - len(corpus_miss), len(vc.CORPUS)),
+    not corpus_miss, "；".join(corpus_miss[:5]) if corpus_miss else "语料全中（含 R01-R09 逐码+类型单义）")
 
 # ==================== 红线自检 ====================
 print("\n========== 红线自检 ==========")

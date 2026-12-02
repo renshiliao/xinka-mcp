@@ -382,14 +382,15 @@ for tag_id in ("t2", "t3"):
         grow.apply_counterexample(cid, tag_id)
 tier = grow.refresh_tier(cid, now=clock.parse(grow.get(cid)["账"]["created_at"]))
 grow_notes["褪·沉底"] = "三标签反例后 → %s" % tier
-# 褪·标签：亡标签防尸变
-grow.delete_tag(cid, "t3", reason="成长·褪标签")
+# 褪·标签：亡标签防尸变（删非来源标签 t2=留痕——2026-12-03 N1 起删标签同闸，
+# 删来源标签/删唯一标签会因不变量不保被拒，见 tests/test_n_thorns.py N1 段）
+grow.delete_tag(cid, "t2", reason="成长·褪标签")
 zombie_tag = False
 try:
     grow.upsert(json.loads(json.dumps(d3, ensure_ascii=False)))
 except ZombieError:
     zombie_tag = True
-grow_notes["褪·标签"] = "亡标签回贴 ZombieError=%s" % zombie_tag
+grow_notes["褪·标签"] = "亡标签(留痕)回贴 ZombieError=%s" % zombie_tag
 # 褪·整卡：墓碑防尸变
 grow.delete(schema.derive_card_id(g0), reason="成长·褪整卡")
 zombie_card = False

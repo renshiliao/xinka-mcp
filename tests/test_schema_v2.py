@@ -4,7 +4,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # 本程序是自由软件，依据 GNU AGPL v3（或更新版）；不带任何担保。
 # 改动标注：2026-12-02 新增（AGPL §5(a)(b)）：v2 测试线四段（v1 零改/引用兼容/记录A 全量/记录B 零回归）；
-#   同日补 SPDX 标识头（红线自检 2.3 补格）。
+#   同日补 SPDX 标识头（红线自检 2.3 补格）。；2026-12-03 M 批 2 修刺 N2：口径写明——
+#   ④ 段双树差分只锁 schema 面（两树共用现行 validator），validator 行为真值由
+#   tests/test_validator_corpus.py 语料锁（双树差分遮不住 validator 同步改坏）。
 """schema v2.0.0 测试线（真跑真数）。跑法：
   XINKA_CORPUS_A=<大师卡语料.jsonl> XINKA_CORPUS_B=<词库语料.jsonl> XINKA_CORPUS_C=<卡记录语料.jsonl> \
   python3 tests/test_schema_v2.py
@@ -14,6 +16,11 @@
 ④记录B 零回归（语料③ 10 卡，golden 树 vs v2 树 validate_draft 输出逐案相同）。
 语料为万级实卡语料，不随仓——环境变量未设时 ③④ 显式跳过并注明（跳过不计分，不假绿）。
 golden = 升级前 schema.py（v1 面），随仓入 tests/data/ 供 ①④ 对照。
+
+验证权责拆面（N2，2026-12-03）：④ 的双树差分**只锁 schema**——两树共用现行
+validator，validator 一处判定被改坏时两树同坏、差分仍=0，遮不住 validator 回归；
+**validator 行为真值由 tests/test_validator_corpus.py 锁**（固定卡集×期望判定/拦因码
+逐条精确断言）。两件合起来才既锁 schema 又锁 validator，勿互相顶替。
 """
 import ast
 import collections

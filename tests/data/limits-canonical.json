@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "name": "xinka 口径单源",
+    "date": "2026-12-03",
+    "note": "字段上限/枚举/规则码一处定值（X9 修刺）。改口径先改本件，再跑 python3 tools/run_regression.py 等价锁——单源==xinka_check==schema==docs 数字四处对账，改一处不同步即红。如实边界：本件锁形制口径（长度/枚举/码表），语义判（一卡一事等）不在此锁内。"
+  },
+  "limits": {
+    "标签值": {"min": 1, "max": 400, "src": "docs/信卡标准-v1.0.0.md §2.3 值字段表（非空、≤400 字符）"},
+    "claim": {"min": 4, "max": 500, "src": "schema/xinka-0.3.schema.json properties.claim"},
+    "quote": {"min": 8, "max": 300, "src": "schema/xinka-0.3.schema.json evidence.items.quote"},
+    "position": {"min": 1, "max": 200, "src": "schema/xinka-0.3.schema.json properties.position"}
+  },
+  "enums": {
+    "trust_level_v0x": ["verified", "empirical", "pending"],
+    "source_tier_v0x": ["first-party", "media", "aggregator", "unknown"],
+    "card_type_v03": ["knowledge", "ability", "troubleshoot", "ledger", "mind"],
+    "card_type_v1": ["对象卡", "对己卡组", "课卡", "刀谱卡", "基础卡", "坑账卡"],
+    "来源档_v1": ["亲验", "转述", "待验"],
+    "维度_v1": ["属性", "置信度", "来源", "凭证", "时间"]
+  },
+  "r_codes": {
+    "v0x": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"],
+    "v1": ["R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "ZOMBIE"]
+  }
+}

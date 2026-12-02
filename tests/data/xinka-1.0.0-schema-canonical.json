@@ -1,0 +1,126 @@
+{
+  "$id": "xinka-1.0.0.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "由 src/xinka_mcp/contract.py 的 contract.DRAFT_SCHEMA 机械导出（禁手抄）——导出脚本 src/xinka_mcp/export_schema.py 一步复跑；与仓内规范副本逐字节等价由 tests/test_n_thorns.py N4 段锁定。",
+  "properties": {
+    "card_type": {
+      "description": "六卡类（设计定案）",
+      "enum": [
+        "对象卡",
+        "对己卡组",
+        "课卡",
+        "刀谱卡",
+        "基础卡",
+        "坑账卡"
+      ],
+      "type": "string"
+    },
+    "source_updated_at": {
+      "description": "〔F2 上行〕水位快照（幂等：同 id 水位未动不重提）——旁账记录，不入卡身。水位只前进不后退：旧水位不回写（常规写口不用 force）时戳形钉 RFC3339（Z 或 ±HH:MM 均可，比较前统一 parse 成时间序，2026-12-02 修件三批·①N-04）",
+      "format": "date-time",
+      "type": "string"
+    },
+    "标签集": {
+      "description": "≥1 条标签（最小记忆单元，验的是标签不是卡）",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "标签名。类型单义：非 string（对象/数字/数组/布尔/null）直接拒 R01 并写明实收类型，禁静默强转",
+            "minLength": 1,
+            "type": "string"
+          },
+          "值": {
+            "description": "非空 ≤400 字符（超长即拆，一卡一事）。类型单义：非 string（对象/数字/数组/布尔/null）直接拒 R01 并写明实收类型，禁静默强转",
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          },
+          "维度": {
+            "enum": [
+              "属性",
+              "置信度",
+              "来源",
+              "凭证",
+              "时间"
+            ],
+            "type": "string"
+          },
+          "验证": {
+            "additionalProperties": false,
+            "properties": {
+              "凭证锚": {
+                "description": "凭证锚指针（只存指针不存原文）：file:<相对库根路径>[#L行号] | url:https?://… | doc:<文档号> | session:<会话id>@<ISO时刻>",
+                "type": "string"
+              },
+              "来源档": {
+                "description": "来源三档（B1）",
+                "enum": [
+                  "亲验",
+                  "转述",
+                  "待验"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "凭证锚",
+              "来源档"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "维度",
+          "key",
+          "值",
+          "验证"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "目标": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "目标五类（\"谁\"；「我」=对己卡目标，2026-11-27 四波转入）。类型单义：非 string（对象/数字/数组/布尔/null）直接拒 R01 并写明实收类型，禁静默强转",
+          "enum": [
+            "实体",
+            "对象",
+            "任务",
+            "概念",
+            "我"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "目标名，非空。类型单义：非 string（对象/数字/数组/布尔/null）直接拒 R01 并写明实收类型，禁静默强转",
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "description": "一句话界定适用域。类型单义：非 string（对象/数字/数组/布尔/null）直接拒 R01 并写明实收类型，禁静默强转",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "scope"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "card_type",
+    "目标",
+    "标签集"
+  ],
+  "title": "信卡草稿契约（xinka 1.0.0）",
+  "type": "object",
+  "xinka_contract_version": "1.0.0"
+}
