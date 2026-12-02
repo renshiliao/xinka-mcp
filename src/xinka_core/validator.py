@@ -166,6 +166,13 @@ def validate_draft(draft, anchor_base):
     if draft.get("card_type") not in schema.CARD_TYPES:
         reasons.append("R01")
 
+    # 结构锁（contract 四层 additionalProperties:false 机械落地）：未知键一律 R01——
+    # 堵「目标.备注」等未知子字段绕 R08 原样落盘的免检直通口（2026-12-02 修件二批）
+    _draft_known = {"card_type", "目标", "标签集", "source_updated_at"}
+    for k in draft:
+        if k not in _draft_known and k not in schema.MACHINE_CARD_FIELDS:
+            reasons.append("R01")
+
     # 目标（"谁"）——一卡一事的结构兜底
     goal = draft.get("目标")
     if not isinstance(goal, dict):
@@ -178,13 +185,17 @@ def validate_draft(draft, anchor_base):
     for f in schema.MACHINE_GOAL_FIELDS:
         if f in goal:
             reasons.append("R09")
+    _goal_known = {"kind", "name", "scope"}
+    for k in goal:
+        if k not in _goal_known and k not in schema.MACHINE_GOAL_FIELDS:
+            reasons.append("R01")  # 未知键=拒收，不进落盘拷贝面
 
     tags = draft.get("标签集")
     if not isinstance(tags, list) or not tags:
         reasons.append("R01")
         tags = []
 
-    texts = [str(goal.get("name", "")), str(goal.get("scope", ""))]
+    texts = [str(x) for x in goal.values()]  # 目标块全值进扫描面（含未知键值，双保险）
     source_tag_ok = False
     source_claims = []   # (来源标签值, 自身来源档)——M21 交叉校验用
     tag_tiers = []       # 各标签合法来源档——M21 交叉校验用
@@ -199,6 +210,10 @@ def validate_draft(draft, anchor_base):
         for f in schema.MACHINE_TAG_FIELDS:
             if f in tag:
                 t_reasons.append("R09")
+        _tag_known = {"维度", "key", "值", "验证"}
+        for k in tag:
+            if k not in _tag_known and k not in schema.MACHINE_TAG_FIELDS:
+                t_reasons.append("R01")  # 标签层未知键=拒收（契约 additionalProperties:false 落地）
         if tag.get("维度") not in schema.TAG_DIMS:
             t_reasons.append("R01")
         if schema.is_blank(tag.get("key")) or schema.is_blank(tag.get("值")):
@@ -213,6 +228,10 @@ def validate_draft(draft, anchor_base):
         for f in schema.MACHINE_VERIFY_FIELDS:
             if f in v:
                 t_reasons.append("R09")
+        _v_known = {"凭证锚", "来源档"}
+        for k in v:
+            if k not in _v_known and k not in schema.MACHINE_VERIFY_FIELDS:
+                t_reasons.append("R01")  # 验证层未知键=拒收（契约 additionalProperties:false 落地）
 
         # 来源三档
         tier = v.get("来源档")

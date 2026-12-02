@@ -242,8 +242,10 @@ class 记忆器官桥:
         draft, meta = 原子卡转草稿(atom)
         return draft, meta
 
-    def 水位前进(self, card_id, watermark, force=False):
-        """source_updated_at 水位线：只前进不后退（上行纪律 2 幂等）。"""
+    def 水位前进(self, card_id, watermark, force=False, check_only=False):
+        """source_updated_at 水位线：只前进不后退（上行纪律 2 幂等）。
+        check_only=True 只判不落账——写卡口先查水位、upsert 成功后才落账，
+        rejected 不推进水位（防「先烧后写、失败重试被水位拦死」的静默丢件）。"""
         if not watermark:
             return True
         last = None
@@ -255,6 +257,8 @@ class 记忆器官桥:
                         last = row.get("watermark")
         if not force and last is not None and str(watermark) <= str(last):
             return False
+        if check_only:
+            return True
         with self.水位账.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"card_id": card_id, "watermark": str(watermark),
                                 "at": clock.stamp()}, ensure_ascii=False) + "\n")

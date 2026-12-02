@@ -39,7 +39,8 @@ class 工具箱:
                 cid_guess = schema.derive_card_id(draft)
             except Exception:
                 pass
-            if cid_guess and not self.桥.水位前进(cid_guess, water):
+            # 只查不落账：水位落账挪到 upsert 成功之后——rejected 不推进水位（防静默丢件）
+            if cid_guess and not self.桥.水位前进(cid_guess, water, check_only=True):
                 return {"status": "skipped", "card_id": cid_guess,
                         "水位": water, "说明": "source_updated_at 水位未动，幂等跳过（上行纪律 2）"}
         try:
@@ -71,8 +72,17 @@ class 工具箱:
     def 检索(self, args):
         target = args.get("target") or ""
         query = args.get("query") or None
-        top_k = args.get("top_k") or None
+        top_k = args.get("top_k")
         mode = args.get("mode") or "属性集"
+        # 入参闸（契约 inputSchema 机械落地）：非法入参 fail loudly，不裸崩不静默放行
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError('xinka_search: target 必填非空字符串——自纠：{"target":"目标名"}')
+        if query is not None and not isinstance(query, str):
+            raise ValueError('xinka_search: query 须为字符串——自纠：{"query":"补充词"}')
+        if top_k is not None and (isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 50):
+            raise ValueError('xinka_search: top_k 只收 1-50 整数（契约 minimum/maximum 落地）——自纠：{"top_k":5}')
+        if mode not in ("属性集", "记忆片"):
+            raise ValueError('xinka_search: mode 只收 属性集|记忆片（契约 enum 落地）——自纠：{"mode":"属性集"}')
         引擎 = self.引擎 if top_k is None else rabu.拉布引擎(self.store, top_k=top_k)
         r = 引擎.拉布(target, query=query)
         if mode == "记忆片":
