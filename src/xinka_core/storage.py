@@ -5,7 +5,7 @@
 #
 # 本程序是自由软件：可再分发/修改，依据 GNU AGPL v3（或更新版）。
 # 本程序不带任何担保；详见 LICENSE。
-# 改动标注：2026-11-27 三波开源封装（附 AGPL 头与版权声明）；2026-11-27 补拷复验重拷——本件=一波残留收口后原件（F09 锚归一化/R08 补伞/M21 来源交叉校验随件入包），剥头 diff=0 验真拷对，逻辑改动见 CHANGES.md 与 补拷复验/01-补拷复验报告.md；2026-11-27 最终收针（零宽归一收口：strip/空值判同口径剥零宽——与基线原件同步改、剥头 diff=0 保持），见 最终收针/01-收针报告.md。
+# 改动标注：2026-11-27 三波开源封装（附 AGPL 头与版权声明）；2026-11-27 补拷复验重拷——本件=一波残留收口后原件（F09 锚归一化/R08 补伞/M21 来源交叉校验随件入包），剥头 diff=0 验真拷对，逻辑改动见 CHANGES.md 与 补拷复验/01-补拷复验报告.md；2026-11-27 最终收针（零宽归一收口：strip/空值判同口径剥零宽——与基线原件同步改、剥头 diff=0 保持），见 最终收针/01-收针报告.md。；2026-12-03 M 批 2 修刺 N1：delete_tag 删后重过校验（不变量不保则拒删并回执缺什么——造卡/改卡/删标签同一道闸）；N4：版本头分流真接入（存量卡 xinka_compat 不合互通表=拒修订 R11，引擎盖章不合表=响亮失败，多世界并存无自动转换）。
 """A2 + A3 · 存储引擎：单库分表（jsonl 账本）+ git 可回滚 + 幂等 upsert + 防尸变。
 
 形制〔参数表 B 段〕：账本式 jsonl、git 可回滚、单库分表、**禁双写**（反面教材：
@@ -15,6 +15,10 @@
 幂等（A3）：card_id upsert。同卡同身哈希 → 幂等跳过不烧账；同卡异身 → 修订 +1。
 防尸变（A3）：删除 = 墓碑（不物理删、账留可回捞）；被删卡/被删标签（亡标签指纹）
 一律拒绝复活——upsert 撞墓碑即拒（ZombieError）。
+
+不变量同闸（N1，2026-12-03）：造卡/改卡（upsert 过 validate_draft）与删标签
+（delete_tag 删后重过同一判据）走同一道闸——删标签不得把活卡改成不合法状态
+（标签集空/来源标签缺=拒删，回执拦因码写明缺什么）。
 """
 import json
 import subprocess
@@ -24,15 +28,41 @@ from . import clock, metabolism, schema, validator
 
 
 class ValidationError(Exception):
-    """入卡验证不过（B1/B2 拦截）。reasons=拦因码列表。"""
+    """入卡验证不过（B1/B2 拦截）。reasons=拦因码列表；detail=回执缺什么（可选）。"""
 
-    def __init__(self, reasons):
+    def __init__(self, reasons, detail=""):
         self.reasons = reasons
-        super().__init__("入卡被拦: " + ",".join(reasons))
+        self.detail = detail
+        super().__init__("入卡被拦: " + ",".join(reasons) + (("；" + detail) if detail else ""))
 
 
 class ZombieError(Exception):
     """尸变未遂：撞墓碑（卡级/亡标签级）。"""
+
+
+def author_draft(card):
+    """卡记录 → 作者草稿视图（剥机管字段）——删后重过校验的同一判据口径。
+
+    剥除面与 validate_draft 的机管锁同源（账/card_id/版本头 + 目标块机管 +
+    标签 tag_id/时间 + 验证层机管），只留作者可写面，供不变量复核用。"""
+    draft = {k: v for k, v in card.items()
+             if k not in ("账", "card_id", "card_schema_version", "xinka_compat")}
+    goal = dict(draft.get("目标") or {})
+    for f in schema.MACHINE_GOAL_FIELDS:
+        goal.pop(f, None)
+    draft["目标"] = goal
+    tags = []
+    for t in draft.get("标签集") or []:
+        t = dict(t)
+        for f in schema.MACHINE_TAG_FIELDS:
+            t.pop(f, None)
+        v = dict(t.get("验证") or {})
+        for f in schema.MACHINE_VERIFY_FIELDS:
+            v.pop(f, None)
+        t["验证"] = v
+        tags.append(t)
+    draft["标签集"] = tags
+    return draft
 
 
 class Store:
@@ -147,6 +177,12 @@ class Store:
 
         h = schema.body_hash(draft)
         prev = self.cards.get(card_id)
+        if prev is not None:
+            # N4 版本头分流（真选行为）：存量卡版本头不在互通表=拒修订/拒重放——
+            # 多世界并存、无自动转换（改 xinka_compat 值→行为真的不同）。
+            _entry, why = schema.route_compat(prev.get("xinka_compat"))
+            if _entry is None:
+                raise ValidationError(["R11"], detail=why)
         if prev and prev["账"]["content_hash"] == h:
             self._append("events.jsonl", {"op": "idempotent_skip", "card_id": card_id,
                                           "at": clock.stamp()})
@@ -166,6 +202,10 @@ class Store:
                 "revision": card["账"]["revision"], "card": card}
 
     def _admit(self, card_id, draft, h, prev):
+        # N4 版本头分流：引擎盖章头必过互通表——禁静默盖章（改 XINKA_COMPAT 不同步表=响亮失败）
+        _entry, why = schema.route_compat(schema.XINKA_COMPAT)
+        if _entry is None:
+            raise RuntimeError("引擎版本头不合互通表（禁静默盖章）: %s" % why)
         now = clock.stamp()   # 时间戳机械注入，草稿无权自带
         tags_out = []
         for i, t in enumerate(draft["标签集"], 1):
@@ -216,7 +256,11 @@ class Store:
         return tomb
 
     def delete_tag(self, card_id, tag_id, reason=""):
-        """亡标签：删标签=进墓碑指纹，此 claim 任何卡上禁复活。"""
+        """亡标签：删标签=进墓碑指纹，此 claim 任何卡上禁复活。
+
+        不变量同闸（N1）：删后重过 validate_draft——标签集空/来源标签缺等
+        不变量不保即拒删（ValidationError，拦因码回执缺什么），墓碑/账本不动；
+        删后仍合法才落墓碑+修订（与造卡/改卡同一道闸，不许删出非法活卡）。"""
         card = self.cards.get(card_id)
         if not card:
             raise KeyError(f"无此活卡: {card_id}")
@@ -225,6 +269,13 @@ class Store:
             (gone if t["tag_id"] == tag_id else keep).append(t)
         if not gone:
             raise KeyError(f"无此标签: {tag_id}")
+        revised = json.loads(json.dumps(card, ensure_ascii=False))
+        revised["标签集"] = keep
+        ok, reasons, _per_tag = validator.validate_draft(
+            author_draft(revised), self.anchor_base)
+        if not ok:
+            # 拒删：不落墓碑不落账——回执拦因码写明缺什么（R01 标签集空 / R04 来源标签缺 …）
+            raise ValidationError(reasons)
         t = gone[0]
         ck = schema.claim_key(card["目标"].get("name", ""), t["key"], t["值"])
         tomb = {"op": "delete_claim", "card_id": card_id, "deleted_at": clock.stamp(),
@@ -232,8 +283,6 @@ class Store:
         self._append("tombstones.jsonl", tomb)
         self.claim_tombs.append(tomb)
         self.dead_claims.add(ck)
-        revised = json.loads(json.dumps(card, ensure_ascii=False))
-        revised["标签集"] = keep
         revised["账"]["revision"] += 1
         revised["账"]["updated_at"] = clock.stamp()
         self._write_card(revised)

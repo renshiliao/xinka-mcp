@@ -226,6 +226,29 @@ def version_for(form):
     return VERSION_BY_FORM.get(form)
 
 
+# xinka_compat 版本头分流表（2026-12-03 M 批 2 修刺 N4：真选行为，不是装饰）。
+# 已知头 → 对应记录形制/卡版本；不在表的头=另一个世界的形制（多世界并存、无自动转换）。
+# 引擎盖章（XINKA_COMPAT）与存量卡修订都按本表分流——改 xinka_compat 值，行为真的不同。
+COMPAT_TABLE = {
+    "0.3": {"form": FORM_CARD, "card_schema_version": SCHEMA_VERSION},
+}
+
+
+def route_compat(xinka_compat):
+    """版本头分流（真选行为）：已知头 → (形制条目, None)；未知头 → (None, 拒因句)。
+
+    调用点（真分流，不是注释承诺）：
+      - storage._admit 按本表盖章（引擎头不合表=RuntimeError，禁静默盖章）；
+      - storage.upsert 修订存量卡前过本表（存量卡版本头不合表=拒修订 R11）。
+    未达如实：本表只认 0.3（记录B·卡记录 v1.0.0）；记录A 2.0.0 实体正身卡的
+    互通分流留后续（表可扩，行为随表走）。"""
+    key = "" if xinka_compat is None else str(xinka_compat)
+    entry = COMPAT_TABLE.get(key)
+    if entry is None:
+        return None, "版本头 %r 不在互通表（多世界并存、无自动转换）" % key
+    return entry, None
+
+
 def entity_header_missing(record):
     """记录A 信头必带件（提案 P1 判据）：返回缺失字段元组，全带=()。"""
     return tuple(f for f in ENTITY_HEADER_FIELDS if f not in record)

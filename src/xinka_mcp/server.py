@@ -51,6 +51,12 @@ def make_box():
     anchor = os.environ.get("XINKA_ANCHOR_BASE") or lib
     box = 工具箱(lib, anchor_base=anchor)
     log("库根=%s 锚基=%s" % (lib, anchor))
+    # 写口信任边界回执（N6）：未配置共享密钥=本地 stdio 信任边界（维持现状，如实报）；
+    # 配置了 XINKA_WRITE_TOKEN 则写口收 _auth 校验。
+    if box.write_token:
+        log("写口信任边界=共享密钥已配置（XINKA_WRITE_TOKEN，写口收 _auth 校验）")
+    else:
+        log("写口信任边界=本地 stdio（未配置 XINKA_WRITE_TOKEN——维持现状，调用方皆可信）")
     return box
 
 

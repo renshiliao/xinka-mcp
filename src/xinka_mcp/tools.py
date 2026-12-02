@@ -6,12 +6,18 @@
 # 本程序是自由软件：可再分发/修改，依据 GNU AGPL v3（或更新版）。
 # 本程序不带任何担保；详见 LICENSE。
 # 改动标注：2026-11-27 三波新增（四口封装：一波 Store + 二波拉布引擎 → 标准 MCP 工具）。
+#   2026-12-03 M 批 1 修刺：M1 常规写口落账不再 force（水位只前进不后退，force 留管理/测试口）；
+#   M4 读卡 not_found 回执合契约规范形态；M5 入参类型闸（string 字段非 string 直接拒，
+#   回执写明实收类型，禁静默强转）。；2026-12-03 M 批 2 修刺 N3：rejected 回执可带
+#   说明（缺什么/版本头拒因）；N6：写口可选共享密钥（env XINKA_WRITE_TOKEN 才开闸，
+#   未配置=维持现状；配置后 _auth 不合即拒）。
 """四口工具实现。整体件语义：调用方只见四个口，闸门/存储/拉布四段全在内部。
 
 数据程序分离（E3）：用户数据（卡/标签/账）全在库目录明文落盘；
 打分权重/代谢参数等算法常量只活在代码与内存，任何算法件不写进库目录。
 """
 import json
+import os
 
 from xinka_core import clock, schema, validator
 from xinka_core.storage import Store, ValidationError, ZombieError
@@ -20,17 +26,43 @@ from xinka_cd import rabu
 from . import bridge
 
 
-class 工具箱:
-    """四口 + F2 桥。一个库一个工具箱（MCP 进程级单例，由 server.py 持有）。"""
+def _author_side(args):
+    """作者面草稿视图：剥旁账/凭据键（source_updated_at=水位旁账，_auth=写口凭据）——
+    这两键不入卡身、不进校验面（未知键闸不误拦传输件）。"""
+    return {k: v for k, v in args.items() if k not in ("source_updated_at", "_auth")}
 
-    def __init__(self, library_root, anchor_base=None):
+
+class 工具箱:
+    """四口 + F2 桥。一个库一个工具箱（MCP 进程级单例，由 server.py 持有）。
+
+    写口信任边界（N6 可选小件）：默认（未配置 XINKA_WRITE_TOKEN）=本地 stdio 信任
+    边界，维持现状；配置了共享密钥则写口收 `_auth` 校验——不合即拒（R12）。"""
+
+    def __init__(self, library_root, anchor_base=None, write_token=None):
         self.store = Store(library_root, anchor_base=anchor_base)
         self.引擎 = rabu.拉布引擎(self.store)
         self.桥 = bridge.记忆器官桥(self.store)
+        self.write_token = (write_token if write_token is not None
+                            else (os.environ.get("XINKA_WRITE_TOKEN") or None))
 
     # ---------- 口一：写卡 ----------
     def 写卡(self, args):
-        draft = {k: v for k, v in args.items() if k != "source_updated_at"}
+        # 写口可选共享密钥（N6）：配置才开闸——未配置=维持现状；配置后 _auth 不合即拒。
+        if self.write_token:
+            auth = args.get("_auth") if isinstance(args, dict) else None
+            if auth != self.write_token:
+                return {"status": "rejected", "card_id": None, "拦因码": ["R12"],
+                        "说明": "写口凭据不合（XINKA_WRITE_TOKEN 已配置，_auth 必带且须合）"}
+        # 入参类型闸（M5 三刀同源：contract DRAFT_SCHEMA 同口径）：string 字段非 string
+        # 直接拒（R01）+ 回执写明实收类型——禁静默强转，也不走水位/落账。
+        type_errs = validator.find_type_errors(args)
+        if type_errs:
+            draft = _author_side(args)
+            _ok, reasons, _per_tag = validator.validate_draft(draft, self.store.anchor_base)
+            return {"status": "rejected", "card_id": None,
+                    "拦因码": sorted(set(reasons) | {"R01"}),
+                    "类型误": type_errs}
+        draft = _author_side(args)
         # 水位幂等（F2 上行纪律 2）：同 card_id 同水位不重提
         water = args.get("source_updated_at")
         if water:
@@ -46,13 +78,18 @@ class 工具箱:
         try:
             r = self.store.upsert(draft)
         except ValidationError as e:
-            return {"status": "rejected", "card_id": None,
-                    "拦因码": sorted(set(e.reasons))}
+            out = {"status": "rejected", "card_id": None,
+                   "拦因码": sorted(set(e.reasons))}
+            if getattr(e, "detail", ""):
+                out["说明"] = e.detail      # 回执缺什么/版本头拒因（N1/N4）
+            return out
         except ZombieError as e:
             return {"status": "rejected", "card_id": draft.get("card_id"),
                     "拦因码": ["ZOMBIE"], "墓碑": str(e)}
         if water and r.get("card_id"):
-            self.桥.水位前进(r["card_id"], water, force=True)
+            # M1 修刺：常规写口落账不 force——水位只前进不后退（旧水位不回写）。
+            # force=True 是显式管理/测试口（bridge.水位前进 签名保留），常规通道禁用。
+            self.桥.水位前进(r["card_id"], water)
         out = {"status": r["status"], "card_id": r["card_id"],
                "revision": r["revision"]}
         card = r.get("card") or self.store.get(r["card_id"])
@@ -62,9 +99,14 @@ class 工具箱:
 
     # ---------- 口二：读卡 ----------
     def 读卡(self, args):
-        card_id = args.get("card_id") or ""
+        card_id = args.get("card_id")
+        # 入参类型闸（M5 同刀）：card_id 必填非空字符串——禁静默强转
+        if not isinstance(card_id, str) or not card_id:
+            raise ValueError('xinka_read_card: card_id 必填非空字符串（实收 %s）——'
+                             '自纠：{"card_id":"xc-<hash12>"}' % validator.json_type(card_id))
         card = self.store.get(card_id)
         if not card:
+            # M4 修刺：not_found 规范形态（契约 READ_OUT_SCHEMA oneOf 第二支）
             return {"status": "not_found", "card_id": card_id}
         return json.loads(json.dumps(card, ensure_ascii=False))
 
@@ -94,11 +136,16 @@ class 工具箱:
 
     # ---------- 口四：验证（干跑，验的是标签） ----------
     def 验证(self, args):
-        draft = {k: v for k, v in args.items() if k != "source_updated_at"}
+        # 入参类型闸（M5 三刀同源）：string 字段非 string → R01 + 回执写明实收类型
+        type_errs = validator.find_type_errors(args)
+        draft = _author_side(args)
         ok, reasons, per_tag = validator.validate_draft(draft, self.store.anchor_base)
+        if type_errs:
+            ok = False
+            reasons = sorted(set(reasons) | {"R01"})
         tags = draft.get("标签集") if isinstance(draft.get("标签集"), list) else []
         return {"ok": ok, "拦因码": reasons, "逐标签判词": per_tag,
-                "标签数": len(tags)}
+                "标签数": len(tags), "类型误": type_errs}
 
 
 TOOL_IMPLS = {

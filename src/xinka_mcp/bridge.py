@@ -7,6 +7,10 @@
 # 本程序不带任何担保；详见 LICENSE。
 # 改动标注：2026-11-27 三波新增（F2：与记忆器官终稿接口对齐——
 # 上行原子卡+凭证锚 / 下行记忆片+规矩，字段名照抄 03-施工图·钉死版）；2026-11-27 最终收针（零宽归一收口：原子卡 name/cond/value/origin/sid/ts/links+规矩五件+旁账行过滤 同口径剥零宽——schema.is_blank/strip_invisible），见 最终收针/01-收针报告.md。
+#   2026-12-03 M 批 1 修刺 M1：水位单调口径写实——force 参数只留显式管理/测试口，
+#   常规写口禁用（tools.写卡 落账不再 force）。；2026-12-03 M 批 2 修刺 N7：规矩写口
+#   默认拒——删调用方自报 from_coach，改 env XINKA_COACH_TOKEN 教练令牌验真，
+#   未配置即拒（回执「规矩写口未开」），自报布尔不再是门。
 """F2 · 与记忆器官终稿（造脑总攻·记忆器官/终稿/03-施工图）接口对齐。
 
 接口四字钉死：**上行原子卡+凭证锚，下行记忆片+规矩。**
@@ -22,6 +26,7 @@ timeframe/ts）；规矩（rule_id/version/body/effective/origin）按需缓存�
 """
 import hashlib
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -259,7 +264,9 @@ class 记忆器官桥:
     def 水位前进(self, card_id, watermark, force=False, check_only=False):
         """source_updated_at 水位线：只前进不后退（上行纪律 2 幂等）。
         check_only=True 只判不落账——写卡口先查水位、upsert 成功后才落账，
-        rejected 不推进水位（防「先烧后写、失败重试被水位拦死」的静默丢件）。"""
+        rejected 不推进水位（防「先烧后写、失败重试被水位拦死」的静默丢件）。
+        force=True 越过单调闸=**显式管理/测试口**（修台账、单测注入用）——
+        常规写口禁用（2026-12-03 M 批 1：tools.写卡 落账不 force，旧水位不回写）。"""
         if not watermark:
             return True
         last = None
@@ -290,12 +297,15 @@ class 规矩缓存:
     """规矩本体缓存（规矩不是记忆——与卡库两本账，禁混装）。
 
     纪律照抄 03-施工图 §三：拉新不拉旧（同版本幂等跳过、旧版本拒）；
-    禁自改规矩（缓存只接受教练侧正源件，用户/记忆侧改规矩=拒，标注上报人裁）。
+    禁自改规矩（N7 落成结构）：缓存只接受**持教练令牌**的正源件——写口默认拒，
+    令牌由 env XINKA_COACH_TOKEN 配置（或构造注入，测试口）；调用方自报布尔不是门。
     """
 
-    def __init__(self, library_root):
+    def __init__(self, library_root, coach_token=None):
         self.path = Path(library_root) / "规矩缓存.jsonl"
         self.rules = {}
+        self.coach_token = (coach_token if coach_token is not None
+                            else (os.environ.get("XINKA_COACH_TOKEN") or None))
         self._load()
 
     def _load(self):
@@ -311,11 +321,19 @@ class 规矩缓存:
         except ValueError:
             return (-1,)
 
-    def 入库(self, rule, from_coach=True):
-        """教练侧正源件落缓存。返回 {status, rule_id, version}。"""
-        if not from_coach:
+    def 入库(self, rule, coach_token=None):
+        """教练侧正源件落缓存（默认拒，N7）。返回 {status, rule_id, version}。
+
+        信任闸（真门不是自报）：凭 env XINKA_COACH_TOKEN 教练令牌验真——
+        未配置令牌=写口未开（拒，回执写明）；令牌不合/未带=拒（禁自改规矩）；
+        令牌合=按版本纪律收（同版跳/旧版拒/新版收）。"""
+        rule = rule if isinstance(rule, dict) else {}
+        if not self.coach_token:
             return {"status": "rejected", "rule_id": rule.get("rule_id"),
-                    "拦因": "禁自改规矩（规矩是正源，记忆侧改规矩=拒，上报人裁）"}
+                    "拦因": "规矩写口未开（未配置 XINKA_COACH_TOKEN——默认拒）"}
+        if coach_token != self.coach_token:
+            return {"status": "rejected", "rule_id": rule.get("rule_id"),
+                    "拦因": "禁自改规矩（教练令牌不合/未带——规矩是正源，自报不是门）"}
         for f in ("rule_id", "version", "body", "effective", "origin"):
             if schema.is_blank(rule.get(f)):
                 return {"status": "rejected", "rule_id": rule.get("rule_id"),

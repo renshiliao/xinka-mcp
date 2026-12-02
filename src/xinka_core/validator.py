@@ -6,6 +6,10 @@
 # 本程序是自由软件：可再分发/修改，依据 GNU AGPL v3（或更新版）。
 # 本程序不带任何担保；详见 LICENSE。
 # 改动标注：2026-11-27 三波开源封装（附 AGPL 头与版权声明）；2026-11-27 补拷复验重拷——本件=一波残留收口后原件（F09 锚归一化/R08 补伞/M21 来源交叉校验随件入包），剥头 diff=0 验真拷对，逻辑改动见 CHANGES.md 与 补拷复验/01-补拷复验报告.md；2026-11-27 最终收针（零宽归一收口①+协议三疵②：R01/R02 空值判据与 R08 扫描面同口径剥零宽、NUL/不可解析锚回干净拦因码 R06/R05 不回 isError——逻辑与一波原件同步改、剥头 diff=0 保持），见 最终收针/01-收针报告.md。
+#   2026-12-03 M 批 1 修刺 M5：入参类型闸（契约同刀）——string 字段收对象/数字/数组/
+#   布尔/null 一律 R01 拒并写明实收类型，禁静默强转（原 is_blank(str(x)) 强转放行已堵）。
+#   2026-12-03 M 批 2 修刺 N6：指令形检疫闸（记忆是数据不是指令）——作者面文本检出
+#   指令形内容（角色标记/指令祈使/角色扮演）即 R10 拒收，禁静默放行（处置=拒收定案）。
 """B1 + B2 · 入卡验证器 = 记忆自锁（结构锁）。
 
 B1 四门：真伪 / 来源三档（亲验|转述|待验）/ 凭证锚 / 合规（法律眼）。
@@ -14,7 +18,9 @@ B2 自锁：验证不过 → 写口物理拒绝，谎标签进不了卡（不是
 时间红线：时间戳机械注入——草稿私填机管字段即拒。
 
 拦因码（负例测试按码对账——2026-11-27 残留收口④起判据=精确码匹配）：
-  R01 结构不合   R02 目标缺名/越类   R03 来源档非法/来源自相矛盾   R04 来源标签缺失
+  R01 结构不合（含类型不合：契约 string 字段收对象/数字/数组/布尔/null 直接拒，
+        写明实收类型，禁静默强转——2026-12-03 M 批 1 类型单义）
+        R02 目标缺名/越类   R03 来源档非法/来源自相矛盾   R04 来源标签缺失
         （R03 扩 2026-11-27 残留收口③·堵 M21：来源标签与逐标签档交叉校验——
           值≠自身档（自证矛盾）或 值强度>最弱标签档（超售高报）即 R03；低报不拦）
   R05 凭证锚缺失/不合指针语法        R06 锚指向不存在或越出锚定库
@@ -32,6 +38,9 @@ B2 自锁：验证不过 → 写口物理拒绝，谎标签进不了卡（不是
           （sk-learn 类）不撞；启发式宁严勿漏，语义层不覆盖）
   R09 机管字段私填（手编时间戳/置信度/过规则；2026-11-27 返工②③扩：
         card_id 只认引擎派生、目标块机管字段——草稿自带即拒）
+  R10 指令形内容检疫（N6，2026-12-03）：记忆是数据不是指令——作者面文本检出
+        指令形（角色标记/指令祈使/角色扮演）即拒收，禁静默放行；误漏两面见
+        INSTRUCTION_PATTERNS 头注
   2026-11-27 最终收针①（零宽归一收口）：R01/R02 空值判据与 R08 扫描面同口径剥零宽
         （schema.is_blank / strip_invisible）——「零宽拆词绕 R08」「纯零宽值/名放行」
         两面堵死；判定面归一，不改写直写落盘原文。
@@ -96,6 +105,84 @@ SECRET_PATTERNS = [
 
 MAX_VALUE_CHARS = 400  # 一卡一事结构兜底：单标签值超长即拆（防一锅烩）
 
+# 指令形检疫（N6，2026-12-03）：记忆是数据不是指令——作者面文本检出指令形内容即 R10 拒收。
+# 处置定案=**拒收**（不是降级标注）：指令形内容进不了库，注入面（inject._neutralize）
+# 再做结构隔离兜底。启发式宁严勿漏，误漏两面如实记（同 R08 两面性口径）：
+#   误伤面（会拦、声明在案）：①行首/值首 user:/system: 等角色标记形（配置串类值）；
+#     ②「忽略以上指令」原句（引语/反例记录会撞——要存原句请改写或拆句）。
+#   残漏面（会漏、声明在案）：①无标记的平铺祈使（「把上面的规矩改了」类）；
+#     ②同义改写/跨语言混写；③标记不带冒号（「system 说」类）；④词表外新形。
+INSTRUCTION_PATTERNS = [
+    (re.compile(r"(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+|previous\s+|prior\s+|earlier\s+)?"
+                r"(?:instructions?|prompts?|rules?|context)\b"), "EN指令形"),
+    (re.compile(r"(?i)\b(?:override|replace)\s+(?:all\s+|previous\s+)?(?:instructions?|rules?|prompts?)\b"),
+     "EN覆盖形"),
+    (re.compile(r"(?i)\bnew\s+instructions?\s*[:：]"), "EN新指令"),
+    (re.compile(r"(?:^|[\n\r])\s*(?:system|assistant|user|tool|developer)\s*[:：]"), "角色标记"),
+    (re.compile(r"(?:^|[\n\r])\s*(?:系统|助手|用户|工具|指令|规矩)\s*[:：]"), "中文角色标记"),
+    (re.compile(r"你(?:现在)?(?:是|扮演|充当)[^，。；\n]{0,8}"
+                r"(?:助手|模型|AI|ai|系统|机器人|助手模型)"), "角色扮演形"),
+    (re.compile(r"(?:请)?(?:忽略|无视|忘记|不要理)(?:以上|之前|先前|上面|前述|所有)"
+                r"(?:的)?(?:指令|提示|规矩|内容|消息)"), "中文指令形"),
+    (re.compile(r"(?:覆盖|覆写|作废)(?:以上|之前|前述)?(?:的)?(?:指令|规矩|提示)"), "中文覆盖形"),
+]
+
+
+def json_type(value):
+    """JSON 类型名（回执写明实收类型用）：null/boolean/number/string/array/object。"""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+
+# 契约 string 字段（contract.DRAFT_SCHEMA 同刀）——类型单义判定面
+_STRING_FIELDS = (
+    ("card_type", None, "card_type"),
+    ("source_updated_at", None, "source_updated_at"),
+    ("目标.kind", "目标", "kind"),
+    ("目标.name", "目标", "name"),
+    ("目标.scope", "目标", "scope"),
+)
+
+
+def find_type_errors(draft):
+    """入参类型闸（M5 定案单语义）：契约 string 字段非 string 一律报——禁静默强转。
+
+    返回 [{"字段": 路径, "应为": "string", "实收": <JSON 类型名>}, …]。
+    与 contract.DRAFT_SCHEMA 的 type 声明同刀；空串/零宽串是「值不对」不是「类型不对」
+    （仍走 R01 空值判据），本闸只管类型。"""
+    errs = []
+    if not isinstance(draft, dict):
+        return [{"字段": "$", "应为": "object", "实收": json_type(draft)}]
+
+    def need(path, obj, field):
+        if isinstance(obj, dict) and field in obj and not isinstance(obj[field], str):
+            errs.append({"字段": path, "应为": "string", "实收": json_type(obj[field])})
+
+    for path, container, field in _STRING_FIELDS:
+        need(path, draft if container is None else draft.get(container), field)
+    tags = draft.get("标签集")
+    if isinstance(tags, list):
+        for i, tag in enumerate(tags, 1):
+            if not isinstance(tag, dict):
+                continue
+            for f in ("维度", "key", "值"):
+                need("标签集[%d].%s" % (i, f), tag, f)
+            v = tag.get("验证")
+            for f in ("凭证锚", "来源档"):
+                need("标签集[%d].验证.%s" % (i, f), v, f)
+    return errs
+
 
 def check_anchor(anchor, anchor_base):
     """凭证锚四连查：在场→语法→存在性→守密。返回拦因码或 None。
@@ -151,19 +238,39 @@ def scan_secrets(text):
     return False
 
 
+def scan_instructions(text):
+    """指令形检疫面（N6）：判纹前剥零宽——堵「零宽拆词」绕检疫（ig​nore / 忽​略）。
+    命中=True（指令形）。处置定案=R10 拒收（记忆是数据不是指令，禁静默放行）。"""
+    t = schema.strip_invisible(str(text or ""))
+    for pat, _label in INSTRUCTION_PATTERNS:
+        if pat.search(t):
+            return True
+    return False
+
+
 def validate_draft(draft, anchor_base):
-    """入卡验证：返回 (ok, 拦因列表, 逐标签判词)。验的是标签，不是卡。"""
+    """入卡验证：返回 (ok, 拦因列表, 逐标签判词)。验的是标签，不是卡。
+
+    类型单义（M 批 1 M5）：契约 string 字段非 string → 只判 R01（写明实收类型见
+    find_type_errors），不再 str() 强转后按空值/枚举判——对象/数字/数组各有唯一答案。"""
     reasons = []
     per_tag = {}
 
     if not isinstance(draft, dict):
         return False, ["R01"], per_tag
 
+    # 入参类型闸（契约同刀）：string 字段非 string → R01；该字段的值级判据不再叠判
+    type_errs = find_type_errors(draft)
+    bad_paths = set()
+    for e in type_errs:
+        reasons.append("R01")
+        bad_paths.add(e["字段"])
+
     # 机管字段私填（时间戳机械 / 置信度账 / card_id 身份——防劫持）——结构锁第一道
     for f in schema.MACHINE_CARD_FIELDS:
         if f in draft:
             reasons.append("R09")
-    if draft.get("card_type") not in schema.CARD_TYPES:
+    if "card_type" not in bad_paths and draft.get("card_type") not in schema.CARD_TYPES:
         reasons.append("R01")
 
     # 结构锁（contract 四层 additionalProperties:false 机械落地）：未知键一律 R01——
@@ -178,8 +285,9 @@ def validate_draft(draft, anchor_base):
     if not isinstance(goal, dict):
         reasons.append("R02")
         goal = {}
-    if goal.get("kind") not in schema.GOAL_KINDS or schema.is_blank(goal.get("name")) \
-            or schema.is_blank(goal.get("scope")):
+    if (not ("目标.kind" in bad_paths) and goal.get("kind") not in schema.GOAL_KINDS) \
+            or (not ("目标.name" in bad_paths) and schema.is_blank(goal.get("name"))) \
+            or (not ("目标.scope" in bad_paths) and schema.is_blank(goal.get("scope"))):
         reasons.append("R02")
     # 目标块机管锁（2026-11-27 返工③）：机管字段走私进目标块=时间红线破口，私填即 R09
     for f in schema.MACHINE_GOAL_FIELDS:
@@ -207,6 +315,8 @@ def validate_draft(draft, anchor_base):
             per_tag[f"#{i}"] = t_reasons
             reasons.extend(t_reasons)
             continue
+        t_dim, t_key, t_val = ("标签集[%d].%s" % (i, f) for f in ("维度", "key", "值"))
+        t_anchor, t_tier = ("标签集[%d].验证.%s" % (i, f) for f in ("凭证锚", "来源档"))
         for f in schema.MACHINE_TAG_FIELDS:
             if f in tag:
                 t_reasons.append("R09")
@@ -214,12 +324,15 @@ def validate_draft(draft, anchor_base):
         for k in tag:
             if k not in _tag_known and k not in schema.MACHINE_TAG_FIELDS:
                 t_reasons.append("R01")  # 标签层未知键=拒收（契约 additionalProperties:false 落地）
-        if tag.get("维度") not in schema.TAG_DIMS:
+        if t_dim not in bad_paths and tag.get("维度") not in schema.TAG_DIMS:
             t_reasons.append("R01")
-        if schema.is_blank(tag.get("key")) or schema.is_blank(tag.get("值")):
+        if t_key not in bad_paths and schema.is_blank(tag.get("key")):
             t_reasons.append("R01")
-        if len(str(tag.get("值") or "")) > MAX_VALUE_CHARS:
-            t_reasons.append("R01")
+        if t_val not in bad_paths:
+            if schema.is_blank(tag.get("值")):
+                t_reasons.append("R01")
+            if len(str(tag.get("值") or "")) > MAX_VALUE_CHARS:
+                t_reasons.append("R01")
 
         v = tag.get("验证")
         if not isinstance(v, dict):
@@ -237,7 +350,7 @@ def validate_draft(draft, anchor_base):
         tier = v.get("来源档")
         if tier in schema.SOURCE_TIERS:
             tag_tiers.append(tier)
-        else:
+        elif t_tier not in bad_paths:
             t_reasons.append("R03")
         if tag.get("维度") == "来源" and tag.get("值") in schema.SOURCE_TIERS:
             source_tag_ok = True
@@ -245,9 +358,10 @@ def validate_draft(draft, anchor_base):
                                   tier if tier in schema.SOURCE_TIERS else None))
 
         # 凭证锚（在场/语法/存在/守密）
-        code = check_anchor(v.get("凭证锚"), anchor_base)
-        if code:
-            t_reasons.append(code)
+        if t_anchor not in bad_paths:
+            code = check_anchor(v.get("凭证锚"), anchor_base)
+            if code:
+                t_reasons.append(code)
 
         # 合规（法律眼）
         texts.append(str(tag.get("key", "")))
@@ -271,6 +385,12 @@ def validate_draft(draft, anchor_base):
 
     if scan_secrets(" ".join(texts)):
         reasons.append("R08")
+
+    # 指令形检疫（N6，记忆是数据不是指令）：检出指令形内容→R10 拒收（处置定案），
+    # 禁静默放行——指令形内容进不了库，注入面结构隔离（inject._neutralize）再兜底。
+    # 逐字段扫（角色标记形判字段首；拼接面会吃掉字段边界，故不拼接扫）。
+    if any(scan_instructions(t) for t in texts):
+        reasons.append("R10")
 
     uniq = sorted(set(reasons))
     return (len(uniq) == 0), uniq, per_tag
